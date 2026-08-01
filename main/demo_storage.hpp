@@ -6,16 +6,14 @@
 
 #include <stdbool.h>
 
-#include "esp_blockdev.h"
 #include "esp_err.h"
-#include "lwext4_port_bdl.h"
+#include "lwext4_port_sdmmc.h"
 #include "sdmmc_cmd.h"
 
 struct demo_storage {
     sdmmc_host_t host;
     sdmmc_card_t card;
-    esp_blockdev_handle_t lower;
-    lwext4_port_bdl_t *adapter;
+    lwext4_port_sdmmc_t *adapter;
     bool host_initialized;
     bool slot_initialized;
     bool device_registered;

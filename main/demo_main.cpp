@@ -38,8 +38,20 @@ extern "C" void app_main(void)
     err = demo_run_tests(&storage);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Demo failed: %s", esp_err_to_name(err));
+#if CONFIG_LWEXT4_DEMO_UNMOUNT_AFTER_TESTS
+        demo_storage_deinit(&storage);
+#endif
         return;
     }
 
+#if CONFIG_LWEXT4_DEMO_UNMOUNT_AFTER_TESTS
+    err = demo_storage_deinit(&storage);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Storage deinitialization failed: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "All enabled tests passed; storage cleanly unmounted");
+#else
     ESP_LOGI(TAG, "All enabled tests passed; filesystem remains mounted at %s", demo_storage_base_path());
+#endif
 }

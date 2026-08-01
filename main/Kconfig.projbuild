@@ -113,19 +113,29 @@ menu "lwext4 SD-card demo"
             A smaller journal formats faster and consumes less capacity, but
             can hold fewer outstanding metadata changes.
 
+    config LWEXT4_DEMO_UNMOUNT_AFTER_TESTS
+        bool "Unmount and deinitialize storage after tests"
+        default n
+        help
+            Cleanly unmount, stop the journal, and deinitialize the SD card
+            after the tests finish, so the card can be removed and inspected
+            on a host without reporting needs_recovery. Disable to keep the
+            filesystem mounted after app_main() returns.
+
     config LWEXT4_DEMO_MAX_OPEN_FILES
         int "Maximum VFS file handles"
         range 4 64
         default 16
 
-    config LWEXT4_DEMO_BDL_TRANSFER_BLOCKS
-        int "SD multi-block transfer buffer (sectors)"
+    config LWEXT4_DEMO_SDMMC_TRANSFER_BLOCKS
+        int "SDMMC multi-block transfer buffer (sectors)"
         range 1 256
         default 16
         help
-            Number of contiguous SD sectors transferred per lower BDL call.
-            The adapter allocates this many sectors in internal DMA-capable
-            memory. Larger values can improve bulk I/O at the cost of SRAM.
+            Number of contiguous SD sectors transferred per lwext4 SDMMC
+            adapter call. The adapter allocates this many sectors in internal
+            DMA-capable memory. Larger values can improve bulk I/O at the cost
+            of SRAM.
 
     config LWEXT4_DEMO_RUN_SPEED_TEST
         bool "Run sequential and random speed tests"
