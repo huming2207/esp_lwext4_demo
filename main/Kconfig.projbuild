@@ -1,0 +1,181 @@
+menu "lwext4 SD-card demo"
+
+    config LWEXT4_DEMO_SD_FREQ_KHZ
+        int "SDMMC maximum clock frequency (kHz)"
+        range 400 40000
+        default 20000
+
+    choice LWEXT4_DEMO_SD_BUS_WIDTH_CHOICE
+        prompt "SDMMC bus width"
+        default LWEXT4_DEMO_SD_BUS_WIDTH_4
+
+        config LWEXT4_DEMO_SD_BUS_WIDTH_1
+            bool "1-bit"
+
+        config LWEXT4_DEMO_SD_BUS_WIDTH_4
+            bool "4-bit"
+    endchoice
+
+    config LWEXT4_DEMO_SD_BUS_WIDTH
+        int
+        default 1 if LWEXT4_DEMO_SD_BUS_WIDTH_1
+        default 4 if LWEXT4_DEMO_SD_BUS_WIDTH_4
+
+    config LWEXT4_DEMO_SD_CLK
+        int "SDMMC CLK GPIO"
+        range 0 54
+        default 43
+
+    config LWEXT4_DEMO_SD_CMD
+        int "SDMMC CMD GPIO"
+        range 0 54
+        default 44
+
+    config LWEXT4_DEMO_SD_D0
+        int "SDMMC D0 GPIO"
+        range 0 54
+        default 39
+
+    config LWEXT4_DEMO_SD_D1
+        int "SDMMC D1 GPIO"
+        range 0 54
+        default 40
+
+    config LWEXT4_DEMO_SD_D2
+        int "SDMMC D2 GPIO"
+        range 0 54
+        default 41
+
+    config LWEXT4_DEMO_SD_D3
+        int "SDMMC D3 GPIO"
+        range 0 54
+        default 42
+
+    config LWEXT4_DEMO_SD_CD
+        int "Card-detect GPIO (-1 disables)"
+        range -1 54
+        default -1
+
+    config LWEXT4_DEMO_SD_WP
+        int "Write-protect GPIO (-1 disables)"
+        range -1 54
+        default -1
+
+    config LWEXT4_DEMO_SD_INTERNAL_PULLUPS
+        bool "Enable weak internal SD bus pull-ups"
+        default y
+        help
+            Intended only to aid bring-up. SD cards still require suitable
+            external pull-up resistors.
+
+    config LWEXT4_DEMO_FORMAT_IF_MOUNT_FAILED
+        bool "FORMAT the whole card if mounting fails"
+        default n
+        help
+            DANGEROUS: any mount failure causes the entire card to be
+            reformatted as ext3, destroying all existing partitions and data.
+
+    config LWEXT4_DEMO_ALWAYS_FORMAT
+        bool "FORMAT the whole card at every boot"
+        default n
+        help
+            DANGEROUS: formats the entire card as ext3 on every startup,
+            destroying all existing partitions and data. Intended for
+            measuring formatting speed on disposable cards.
+
+    config LWEXT4_DEMO_FORMAT_INODES
+        int "Inode count for a newly formatted filesystem"
+        depends on LWEXT4_DEMO_FORMAT_IF_MOUNT_FAILED || LWEXT4_DEMO_ALWAYS_FORMAT
+        range 1024 16777216
+        default 65536
+        help
+            Maximum initial number of filesystem objects. The lwext4 default
+            derives this from card capacity and can create enormous inode
+            tables on large SD cards. Each inode consumes 256 bytes of
+            formatting I/O and filesystem capacity.
+
+    config LWEXT4_DEMO_FORMAT_JOURNAL_MIB
+        int "Journal size for a newly formatted filesystem (MiB)"
+        depends on LWEXT4_DEMO_FORMAT_IF_MOUNT_FAILED || LWEXT4_DEMO_ALWAYS_FORMAT
+        range 4 128
+        default 16
+        help
+            A smaller journal formats faster and consumes less capacity, but
+            can hold fewer outstanding metadata changes.
+
+    config LWEXT4_DEMO_MAX_OPEN_FILES
+        int "Maximum VFS file handles"
+        range 4 64
+        default 16
+
+    config LWEXT4_DEMO_BDL_TRANSFER_BLOCKS
+        int "SD multi-block transfer buffer (sectors)"
+        range 1 256
+        default 16
+        help
+            Number of contiguous SD sectors transferred per lower BDL call.
+            The adapter allocates this many sectors in internal DMA-capable
+            memory. Larger values can improve bulk I/O at the cost of SRAM.
+
+    config LWEXT4_DEMO_RUN_SPEED_TEST
+        bool "Run sequential and random speed tests"
+        default y
+
+    config LWEXT4_DEMO_BENCHMARK_SIZE_KIB
+        int "Benchmark file size (KiB)"
+        depends on LWEXT4_DEMO_RUN_SPEED_TEST
+        range 1024 262144
+        default 8192
+
+    config LWEXT4_DEMO_BENCHMARK_CHUNK_KIB
+        int "Sequential benchmark I/O chunk (KiB)"
+        depends on LWEXT4_DEMO_RUN_SPEED_TEST
+        range 4 1024
+        default 64
+
+    config LWEXT4_DEMO_RANDOM_IO_OPERATIONS
+        int "Random 4 KiB operations"
+        depends on LWEXT4_DEMO_RUN_SPEED_TEST
+        range 16 65536
+        default 256
+
+    config LWEXT4_DEMO_RUN_STRESS_TEST
+        bool "Run deterministic filesystem stress test"
+        default y
+
+    config LWEXT4_DEMO_STRESS_OPERATIONS
+        int "Stress operation count"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        range 10 1000000
+        default 2000
+
+    config LWEXT4_DEMO_STRESS_FILE_COUNT
+        int "Stress model file count"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        range 2 64
+        default 16
+
+    config LWEXT4_DEMO_STRESS_MAX_FILE_KIB
+        int "Maximum stress file size (KiB)"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        range 4 1024
+        default 32
+
+    config LWEXT4_DEMO_STRESS_VERIFY_INTERVAL
+        int "Operations between full verification passes"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        range 1 100000
+        default 100
+
+    config LWEXT4_DEMO_STRESS_REMOUNT_INTERVAL
+        int "Operations between clean remounts (0 disables)"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        range 0 100000
+        default 500
+
+    config LWEXT4_DEMO_STRESS_SEED
+        hex "Deterministic stress seed"
+        depends on LWEXT4_DEMO_RUN_STRESS_TEST
+        default 0x51A7E55
+
+endmenu
