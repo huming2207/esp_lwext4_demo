@@ -307,9 +307,16 @@ esp_err_t demo_storage_init(demo_storage *storage)
 
 #if CONFIG_LWEXT4_DEMO_ALWAYS_FORMAT
     err = format_filesystem(storage);
+#if CONFIG_LWEXT4_DEMO_FORMAT_ONLY
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "Format-only mode completed; the new filesystem was not mounted");
+        return ESP_OK;
+    }
+#else
     if (err == ESP_OK) {
         err = mount_filesystem(storage);
     }
+#endif
 #else
     err = mount_filesystem(storage);
     if (err != ESP_OK) {

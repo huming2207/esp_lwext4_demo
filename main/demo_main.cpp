@@ -7,6 +7,7 @@
 
 #include "esp_err.h"
 #include "esp_log.h"
+#include "sdkconfig.h"
 
 namespace
 {
@@ -23,6 +24,16 @@ extern "C" void app_main(void)
         ESP_LOGE(TAG, "Storage initialization failed: %s", esp_err_to_name(err));
         return;
     }
+
+#if CONFIG_LWEXT4_DEMO_FORMAT_ONLY
+    err = demo_storage_deinit(&storage);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Format-only cleanup failed: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "Format-only run completed; no filesystem tests were started");
+    return;
+#endif
 
     err = demo_run_tests(&storage);
     if (err != ESP_OK) {

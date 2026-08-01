@@ -83,6 +83,16 @@ menu "lwext4 SD-card demo"
             destroying all existing partitions and data. Intended for
             measuring formatting speed on disposable cards.
 
+    config LWEXT4_DEMO_FORMAT_ONLY
+        bool "Stop after formatting without mounting or running tests"
+        depends on LWEXT4_DEMO_ALWAYS_FORMAT
+        default n
+        help
+            Formats the card, releases the SD card and block-device resources,
+            and returns from app_main without mounting the new filesystem or
+            running any benchmark or stress-test writes. Use this to prepare a
+            filesystem for a subsequent boot with formatting disabled.
+
     config LWEXT4_DEMO_FORMAT_INODES
         int "Inode count for a newly formatted filesystem"
         depends on LWEXT4_DEMO_FORMAT_IF_MOUNT_FAILED || LWEXT4_DEMO_ALWAYS_FORMAT
