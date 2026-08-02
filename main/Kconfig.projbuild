@@ -159,6 +159,28 @@ menu "lwext4 SD-card demo"
         range 16 65536
         default 256
 
+    config LWEXT4_DEMO_RUN_EXTENT_DEPTH_TEST
+        bool "Create and verify deliberately fragmented extent files"
+        depends on LWEXT4_FEATURE_SET_EXT4 && LWEXT4_EXTENTS_ENABLE
+        default n
+        help
+            Alternates 4 KiB writes between two files so each file's logical
+            blocks are normally separated on the physical device. With the
+            default count and a 4 KiB filesystem block size, this is intended
+            to fill external extent leaves and force a depth-2 extent tree.
+            The files remain in /sd/lwext4_demo for host-side debugfs and
+            e2fsck inspection.
+
+    config LWEXT4_DEMO_EXTENT_DEPTH_BLOCKS
+        int "4 KiB blocks written to each fragmented file"
+        depends on LWEXT4_DEMO_RUN_EXTENT_DEPTH_TEST
+        range 851 4096
+        default 920
+        help
+            The current splitter should reach depth 2 at approximately 851
+            non-mergeable extents. 920 provides margin while using only about
+            3.6 MiB per file.
+
     config LWEXT4_DEMO_RUN_STRESS_TEST
         bool "Run deterministic filesystem stress test"
         default y

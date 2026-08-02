@@ -183,6 +183,7 @@ namespace
         config.label = "esp_lwext4";
         config.progress = format_progress_callback;
         config.progress_arg = &progress;
+        config.feature_set = F_SET_EXT4;
 
         esp_err_t err = lwext4_port_sdmmc_format(storage->adapter, &config);
         const int64_t now_us = esp_timer_get_time();

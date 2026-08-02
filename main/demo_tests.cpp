@@ -314,6 +314,103 @@ namespace
         return err;
     }
 
+#if CONFIG_LWEXT4_DEMO_RUN_EXTENT_DEPTH_TEST
+    esp_err_t verify_extent_depth_file(const char *path, uint32_t seed, uint8_t *buffer, size_t block_count)
+    {
+        int fd = open(path, O_RDONLY);
+        if (fd < 0) {
+            ESP_LOGE(TAG, "Extent-depth verify open failed: path=%s errno=%d", path, errno);
+            return ESP_FAIL;
+        }
+
+        esp_err_t err = ESP_OK;
+        constexpr size_t block_size = 4096;
+        for (size_t block = 0; block < block_count && err == ESP_OK; ++block) {
+            uint64_t offset = static_cast<uint64_t>(block) * block_size;
+            err = read_all(fd, buffer, block_size);
+            if (err == ESP_OK && !verify_pattern(buffer, block_size, offset, seed)) {
+                ESP_LOGE(TAG, "Extent-depth data mismatch: path=%s block=%u", path, static_cast<unsigned>(block));
+                err = ESP_ERR_INVALID_CRC;
+            }
+        }
+
+        uint8_t extra = 0;
+        if (err == ESP_OK && read(fd, &extra, 1) != 0) {
+            ESP_LOGE(TAG, "Extent-depth file has an unexpected trailing byte: %s", path);
+            err = ESP_ERR_INVALID_SIZE;
+        }
+        if (close(fd) != 0 && err == ESP_OK) {
+            err = ESP_FAIL;
+        }
+        return err;
+    }
+
+    esp_err_t run_extent_depth_test(demo_storage *storage)
+    {
+        constexpr char file_a[] = "/sd/lwext4_demo/extent_depth_a.bin";
+        constexpr char file_b[] = "/sd/lwext4_demo/extent_depth_b.bin";
+        constexpr uint32_t seed_a = 0xa1b2c3d4U;
+        constexpr uint32_t seed_b = 0xb1c2d3e4U;
+        constexpr size_t block_size = 4096;
+        const size_t block_count = CONFIG_LWEXT4_DEMO_EXTENT_DEPTH_BLOCKS;
+
+        auto *buffer =
+            static_cast<uint8_t *>(heap_caps_aligned_alloc(IO_ALIGNMENT, block_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (buffer == nullptr) {
+            return ESP_ERR_NO_MEM;
+        }
+
+        int fd_a = open(file_a, O_CREAT | O_TRUNC | O_WRONLY, 0664);
+        int fd_b = open(file_b, O_CREAT | O_TRUNC | O_WRONLY, 0664);
+        esp_err_t err = (fd_a >= 0 && fd_b >= 0) ? ESP_OK : ESP_FAIL;
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Extent-depth file open failed: errno=%d", errno);
+        }
+
+        int64_t start = esp_timer_get_time();
+        for (size_t block = 0; block < block_count && err == ESP_OK; ++block) {
+            uint64_t offset = static_cast<uint64_t>(block) * block_size;
+            fill_pattern(buffer, block_size, offset, seed_a);
+            err = write_all(fd_a, buffer, block_size);
+            if (err == ESP_OK) {
+                fill_pattern(buffer, block_size, offset, seed_b);
+                err = write_all(fd_b, buffer, block_size);
+            }
+        }
+
+        if (err == ESP_OK && (fsync(fd_a) != 0 || fsync(fd_b) != 0)) {
+            ESP_LOGE(TAG, "Extent-depth fsync failed: errno=%d", errno);
+            err = ESP_FAIL;
+        }
+        if (fd_a >= 0 && close(fd_a) != 0 && err == ESP_OK) {
+            err = ESP_FAIL;
+        }
+        if (fd_b >= 0 && close(fd_b) != 0 && err == ESP_OK) {
+            err = ESP_FAIL;
+        }
+
+        if (err == ESP_OK) {
+            err = demo_storage_checkpoint(storage);
+        }
+        if (err == ESP_OK) {
+            err = demo_storage_remount(storage);
+        }
+        if (err == ESP_OK) {
+            err = verify_extent_depth_file(file_a, seed_a, buffer, block_count);
+        }
+        if (err == ESP_OK) {
+            err = verify_extent_depth_file(file_b, seed_b, buffer, block_count);
+        }
+        heap_caps_free(buffer);
+
+        if (err == ESP_OK) {
+            ESP_LOGI(TAG, "Extent depth: two files of %u x 4 KiB verified after remount in %.2f s",
+                     static_cast<unsigned>(block_count), static_cast<double>(esp_timer_get_time() - start) / 1000000.0);
+        }
+        return err;
+    }
+#endif
+
     void stress_path(size_t index, char *path, size_t path_size)
     {
         snprintf(path, path_size, "%s/stress_%02u.bin", TEST_DIR, static_cast<unsigned>(index));
@@ -596,6 +693,12 @@ esp_err_t demo_run_tests(demo_storage *storage)
     }
     if (err == ESP_OK) {
         err = run_random_benchmark(storage);
+    }
+#endif
+
+#if CONFIG_LWEXT4_DEMO_RUN_EXTENT_DEPTH_TEST
+    if (err == ESP_OK) {
+        err = run_extent_depth_test(storage);
     }
 #endif
 
