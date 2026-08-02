@@ -1,13 +1,16 @@
 # ESP-IDF lwext4 SD-card demo
 
-This ESP32-P4 demo connects the native SDMMC driver to ESP-IDF's block-device
-layer, wraps it with `lwext4_port_bdl`, mounts a journaled ext filesystem, and
-registers it with VFS at `/sd`.
+This ESP32-P4 demo connects lwext4 directly to ESP-IDF's sector-based SDMMC
+API through `lwext4_port_sdmmc`, mounts a journaled ext filesystem, and
+registers it with VFS at `/sd`. The direct adapter deliberately bypasses the
+affected byte-addressed SDMMC `esp_blockdev` implementation in ESP-IDF v6.0;
+see the component's [CAVEATS.md](components/esp_lwext4/doc/CAVEATS.md).
 
 The application runs:
 
 - sequential write, durable checkpoint, and verified read throughput;
 - random 4 KiB durable-write and verified-read IOPS;
+- an optional workload that creates and verifies depth-2 extent trees;
 - deterministic create, rewrite, `pwrite`, append, truncate, rename, and unlink
   stress operations;
 - full model verification after checkpoints and clean unmount/remount cycles.
@@ -44,13 +47,14 @@ pull-ups required by the SD electrical specification.
 ## Formatting warning
 
 Formatting is disabled by default in menuconfig. The card must already contain
-an ext2/ext3 filesystem compatible with this lwext4 configuration.
+an ext filesystem compatible with the feature set selected under **lwext4
+configuration**.
 
-For a disposable card:
+For a disposable card, the demo formatter currently creates an ext4 filesystem:
 
 - `CONFIG_LWEXT4_DEMO_FORMAT_IF_MOUNT_FAILED` formats the **entire device**
-  as ext3 after any mount failure.
-- `CONFIG_LWEXT4_DEMO_ALWAYS_FORMAT` formats the **entire device** as ext3 at
+  after any mount failure.
+- `CONFIG_LWEXT4_DEMO_ALWAYS_FORMAT` formats the **entire device** at
   every boot without attempting to mount first, and is intended for measuring
   formatting speed. The boot log reports elapsed time, SD I/O totals, and the
   average write rate.
@@ -68,3 +72,43 @@ limits the number of files and directories the filesystem can contain.
 The benchmark and model buffers are allocated explicitly from PSRAM. Failure
 to initialize or allocate PSRAM causes the demo to stop instead of silently
 changing the memory under test.
+
+## Depth-2 extent regression
+
+The optional extent-depth workload alternates 4 KiB appends between two files.
+This prevents adjacent physical allocations from merging and, with the current
+splitter, forces each file beyond an inline root and a single level of external
+leaves. Enable:
+
+```text
+CONFIG_LWEXT4_FEATURE_SET_EXT4=y
+CONFIG_LWEXT4_EXTENTS_MIT=y
+CONFIG_LWEXT4_DEMO_RUN_EXTENT_DEPTH_TEST=y
+CONFIG_LWEXT4_DEMO_EXTENT_DEPTH_BLOCKS=920
+CONFIG_LWEXT4_DEMO_UNMOUNT_AFTER_TESTS=y
+```
+
+The demo writes, syncs, cleanly remounts and verifies both files, then leaves
+them at:
+
+```text
+/sd/lwext4_demo/extent_depth_a.bin
+/sd/lwext4_demo/extent_depth_b.bin
+```
+
+The firmware verifies file contents but does not inspect the private on-disk
+tree depth. After the clean unmount, remove the card, keep it unmounted on the
+host, replace `/dev/sdX` with the whole-card device, and run:
+
+```sh
+sudo debugfs -R 'dump_extents /lwext4_demo/extent_depth_a.bin' /dev/sdX
+sudo debugfs -R 'dump_extents /lwext4_demo/extent_depth_b.bin' /dev/sdX
+sudo e2fsck -f -n -v /dev/sdX
+```
+
+`debugfs` should show levels `0/2`, `1/2`, and `2/2`; `e2fsck` should include
+two files in the depth-2 histogram bucket. With 920 one-block extents, e2fsck
+may say that each tree "could be narrower". That is an optimization notice:
+the current half-split policy produces four 170-entry leaves and one 240-entry
+leaf, which could be repacked into three fuller leaves. It is not an allocation
+or filesystem-integrity error.
